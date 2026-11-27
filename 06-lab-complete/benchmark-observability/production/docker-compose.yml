@@ -24,6 +24,7 @@ services:
       - AGENT_VERSION=${AGENT_VERSION:-v2}
       - LLM_MODEL=${LLM_MODEL:-mock-llm-small}
       - AGENT_API_KEY=${AGENT_API_KEY:-day14-lab-key}
+      - PYTHONPATH=/app:/home/agent/.local/lib/python3.11/site-packages
       # Fault injection — chỉnh để thấy dashboard/alert phản ứng
       - MOCK_LATENCY_MS=${MOCK_LATENCY_MS:-120}
       - MOCK_SLOW_RATE=${MOCK_SLOW_RATE:-0.03}

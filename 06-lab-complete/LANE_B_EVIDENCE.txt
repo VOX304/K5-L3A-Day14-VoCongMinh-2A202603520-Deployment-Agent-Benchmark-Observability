@@ -1,0 +1,77 @@
+Reproduction: docker run Redis 7 on port 16379; Python 3.12 agent on 18080, two workers, REDIS_URL database 15, MONTHLY_BUDGET_USD=10, RATE_LIMIT_PER_MINUTE=10.
+Calls below used curl.exe -sS -w "HTTP %{http_code}" with JSON {"question":"docker"} and a disposable test API key.
+Budget exhaustion was simulated by seeding cost:2026-11 to 10000000001 nano-USD with redis-cli.
+Mock token usage is estimated from UTF-8 bytes / 4 because the mock LLM exposes no usage metadata.
+
+LANE B runtime evidence: real Redis 7, Python 3.12, Uvicorn 0.30, two workers
+Redis DB 15 isolated to these checks; monthly budget $10; limit 10/minute
+curl /health: {"status":"ok"}
+HTTP 200
+curl /ready: {"status":"ready"}
+HTTP 200
+15 rapid authenticated curl calls:
+call 1: {"question":"docker","answer":"Container là cách đóng gói app để chạy ở mọi nơi. Build once, run anywhere!"}
+HTTP 200
+call 2: {"question":"docker","answer":"Container là cách đóng gói app để chạy ở mọi nơi. Build once, run anywhere!"}
+HTTP 200
+call 3: {"question":"docker","answer":"Container là cách đóng gói app để chạy ở mọi nơi. Build once, run anywhere!"}
+HTTP 200
+call 4: {"question":"docker","answer":"Container là cách đóng gói app để chạy ở mọi nơi. Build once, run anywhere!"}
+HTTP 200
+call 5: {"question":"docker","answer":"Container là cách đóng gói app để chạy ở mọi nơi. Build once, run anywhere!"}
+HTTP 200
+call 6: {"question":"docker","answer":"Container là cách đóng gói app để chạy ở mọi nơi. Build once, run anywhere!"}
+HTTP 200
+call 7: {"question":"docker","answer":"Container là cách đóng gói app để chạy ở mọi nơi. Build once, run anywhere!"}
+HTTP 200
+call 8: {"question":"docker","answer":"Container là cách đóng gói app để chạy ở mọi nơi. Build once, run anywhere!"}
+HTTP 200
+call 9: {"question":"docker","answer":"Container là cách đóng gói app để chạy ở mọi nơi. Build once, run anywhere!"}
+HTTP 200
+call 10: {"question":"docker","answer":"Container là cách đóng gói app để chạy ở mọi nơi. Build once, run anywhere!"}
+HTTP 200
+call 11: {"detail":"Rate limit exceeded"}
+HTTP 429
+call 12: {"detail":"Rate limit exceeded"}
+HTTP 429
+call 13: {"detail":"Rate limit exceeded"}
+HTTP 429
+call 14: {"detail":"Rate limit exceeded"}
+HTTP 429
+call 15: {"detail":"Rate limit exceeded"}
+HTTP 429
+Restarting agent without clearing Redis to verify persistence
+curl after restart: {"detail":"Rate limit exceeded"}
+HTTP 429
+Recorded cost before seeding (nano-USD): 141000
+curl with Redis month ledger $10.000000001: {"detail":"LLM budget exhausted"}
+HTTP 402
+Redis stopped, curl /health: {"status":"ok"}
+HTTP 200
+Redis stopped, curl /ready: {"status":"not_ready"}
+HTTP 503
+Redis stopped, curl /ask: {"detail":"Redis unavailable"}
+HTTP 503
+Agent starts with Redis down, curl /health: {"status":"ok"}
+HTTP 200
+Agent starts with Redis down, curl /ready: {"status":"not_ready"}
+HTTP 503
+30 concurrent calls across two workers: {200: 10, 429: 20}
+docker kill --signal SIGTERM lane-b-agent: lane-b-agent
+In-flight request at SIGTERM: {"question":"docker","answer":"Container là cách đóng gói app để chạy ở mọi nơi. Build once, run anywhere!"}
+HTTP 200
+Container exit code: 0
+Application JSON lines parsed: 81
+SIGTERM evidence: [{"ts": "2026-11-26T16:10:51.955513+00:00", "lvl": "INFO", "event": "shutdown", "reason": "server shutdown / SIGTERM"}, {"ts": "2026-11-26T16:10:51.956415+00:00", "lvl": "INFO", "event": "shutdown_complete"}, {"ts": "2026-11-26T16:10:52.043491+00:00", "lvl": "INFO", "event": "shutdown", "reason": "server shutdown / SIGTERM"}, {"ts": "2026-11-26T16:10:52.044985+00:00", "lvl": "INFO", "event": "shutdown_complete"}]
+All runtime checks passed
+Missing API key: {"detail":"Missing or invalid X-API-Key"}
+HTTP 401
+Wrong API key: {"detail":"Missing or invalid X-API-Key"}
+HTTP 401
+Blank question: {"detail":[{"loc":["body","question"],"msg":"Value error, Question must contain non-whitespace characters","type":"value_error"}]}
+HTTP 422
+Numeric question: {"detail":[{"loc":["body","question"],"msg":"Input should be a valid string","type":"string_type"}]}
+HTTP 422
+Trimmed question: {"question":"docker","answer":"Container là cách đóng gói app để chạy ở mọi nơi. Build once, run anywhere!"}
+HTTP 200
+Lane A authentication, validation, trimming and response shape preserved
